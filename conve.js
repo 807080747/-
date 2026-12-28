@@ -4,7 +4,7 @@ const fs = require('fs');
 // ========= 源列表 =========
 const SOURCE_LIST = [
   { url: "https://gh-proxy.org/https://raw.githubusercontent.com/807080747/ss/refs/heads/main/455625.txt" },
-  { url: "https://streamshare.wireway.ch/download/604vqpz5" }
+  { url: "https://streamshare.wireway.ch/download/6arw16rn" }
 ];
 const GLOBAL_TIMEOUT = 15000;
 const adKeywords = ["广告", "购物", "付费", "商城", "游戏推广", "财经广告", "弹窗", "TG频道"];

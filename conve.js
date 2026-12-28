@@ -4,12 +4,12 @@ const fs = require('fs');
 // ========= 源列表 =========
 const SOURCE_LIST = [
   { url: "https://streamshare.wireway.ch/download/t3q46cmo" },
-  { url: "12555456655" }
+  { url: "11111111" }
 ];
 const GLOBAL_TIMEOUT = 15000;
 const adKeywords = ["广告", "购物", "付费", "商城", "游戏推广", "财经广告", "弹窗", "TG频道"];
 
-// 自动分组匹配规则：仅【未分组】频道才走这里，从上往下优先匹配
+// 强制分组规则，从上往下优先匹配
 const AUTO_GROUP_RULES = [
   { reg: /CCTV|中央/, group: "央视" },
   { reg: /卫视/, group: "卫视" },
@@ -18,21 +18,17 @@ const AUTO_GROUP_RULES = [
   { reg: /电影/, group: "电影" },
   { reg: /少儿|动画/, group: "少儿" },
 ];
-
-// 固定优先排序
+// 固定输出顺序
 const PRIOR_GROUPS = ["央视", "卫视", "地方频道", "体育", "电影", "少儿", "其他频道"];
 
-function autoGetGroup(name, originalGroup) {
-  if (originalGroup && originalGroup !== "未分组") {
-    return originalGroup;
-  }
+// 强制重分组：忽略源自带分组，只按频道名匹配
+function autoGetGroup(name) {
   for (const rule of AUTO_GROUP_RULES) {
     if (rule.reg.test(name)) return rule.group;
   }
   return "其他频道";
 }
 
-// group -> Map<频道名, 地址数组>
 async function run() {
   const groupMap = new Map();
 
@@ -61,7 +57,6 @@ async function run() {
       console.log(`✅读取成功，文件长度：${content.length}`);
       const lines = content.split(/\r?\n/);
 
-      let nowGroup = "未分组";
       let channelName = "未知频道";
 
       for (const line of lines) {
@@ -69,8 +64,6 @@ async function run() {
         if (!rawLine) continue;
 
         if (rawLine.startsWith("#EXTINF:")) {
-          const gMatch = rawLine.match(/group-title="([^"]+)"/);
-          if (gMatch) nowGroup = gMatch[1].trim();
           const nMatch = rawLine.match(/,(.*)$/);
           if (nMatch && nMatch[1].trim()) {
             channelName = nMatch[1].trim();
@@ -79,10 +72,8 @@ async function run() {
           }
           continue;
         }
-
+        // 源自带的 #genre# 分组直接跳过，不读取
         if (rawLine.endsWith(",#genre#")) {
-          nowGroup = rawLine.split(',')[0].trim();
-          channelName = "未知频道";
           continue;
         }
 
@@ -98,12 +89,12 @@ async function run() {
           continue;
         }
 
-        // 过滤广告、非http
-        const isAd = adKeywords.some(word => cName.includes(word) || nowGroup.includes(word));
+        // 广告、非http过滤
+        const isAd = adKeywords.some(word => cName.includes(word));
         const invalidUrl = !cUrl.startsWith("http");
         if (isAd || invalidUrl) continue;
 
-        const realGroup = autoGetGroup(cName, nowGroup);
+        const realGroup = autoGetGroup(cName);
 
         if (!groupMap.has(realGroup)) groupMap.set(realGroup, new Map());
         const nameMap = groupMap.get(realGroup);
@@ -112,16 +103,15 @@ async function run() {
       }
     } catch (err) {
       if (err.name === "AbortError") {
-        console.error(`⏱️读取超时：${sourceUrl}`);
+        console.error(`⏱️读取源超时`);
       } else {
-        console.error(`❌读取源出错：${sourceUrl}，${err.message}`);
+        console.error(`❌读取源出错：${err.message}`);
       }
     }
   }
 
-  // 组装输出
+  // 按固定顺序输出
   let finalText = "";
-  // 优先分组
   for (const g of PRIOR_GROUPS) {
     if (groupMap.has(g)) {
       finalText += `${g},#genre#\n`;
@@ -129,19 +119,11 @@ async function run() {
       for (const [name, urlArr] of nameMap) {
         finalText += `${name},${urlArr.join("#")}\n`;
       }
-      groupMap.delete(g);
-    }
-  }
-  // 剩下自定义分组
-  for (const [g, nameMap] of groupMap) {
-    finalText += `${g},#genre#\n`;
-    for (const [name, urlArr] of nameMap) {
-      finalText += `${name},${urlArr.join("#")}\n`;
     }
   }
 
   fs.writeFileSync("./live.txt", finalText, "utf8");
-  console.log("\n✅全部源处理完成！输出 live.txt");
+  console.log("\n✅完成，输出 live.txt");
 }
 
 run();

@@ -3,8 +3,8 @@ const fs = require('fs');
 
 // ========= 源列表 =========
 const SOURCE_LIST = [
-  { url: "https://streamshare.wireway.ch/download/menyu6al" },
-  { url: "12224444" }
+  { url: "http://xiang.hyperphp.com/quan.txt" },
+  { url: "https://streamshare.wireway.ch/download/t3q46cmo" }
 ];
 const GLOBAL_TIMEOUT = 15000;
 const adKeywords = ["广告", "购物", "付费", "商城", "游戏推广", "财经广告", "弹窗", "TG频道"];

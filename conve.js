@@ -3,7 +3,7 @@ const fs = require('fs');
 
 // ========= 源列表 =========
 const SOURCE_LIST = [
-  { url: "https://streamshare.wireway.ch/download/t3q46cmo" },
+  { url: "https://streamshare.wireway.ch/download/menyu6al" },
   { url: "12224444" }
 ];
 const GLOBAL_TIMEOUT = 15000;

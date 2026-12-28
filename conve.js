@@ -3,8 +3,8 @@ const fs = require('fs');
 
 // ========= 源列表 =========
 const SOURCE_LIST = [
-  { url: "https://hrtv.118138.xyz/tv_proxy.m3u" },
-  { url: "https://freetv.us.ci/live.m3u" }
+  { url: "https://streamshare.wireway.ch/download/t3q46cmo" },
+  { url: "12555456655" }
 ];
 const GLOBAL_TIMEOUT = 15000;
 const adKeywords = ["广告", "购物", "付费", "商城", "游戏推广", "财经广告", "弹窗", "TG频道"];

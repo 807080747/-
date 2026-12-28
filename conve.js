@@ -3,7 +3,7 @@ const fs = require('fs');
 
 // ========= 源列表 =========
 const SOURCE_LIST = [
-  { url: "http://xiang.hyperphp.com/quan.txt" },
+  { url: "https://gh-proxy.org/https://raw.githubusercontent.com/807080747/ss/refs/heads/main/455625.txt" },
   { url: "https://streamshare.wireway.ch/download/604vqpz5" }
 ];
 const GLOBAL_TIMEOUT = 15000;

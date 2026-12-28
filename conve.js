@@ -9,9 +9,9 @@ const SOURCE_LIST = [
 const GLOBAL_TIMEOUT = 15000;
 const adKeywords = ["广告", "购物", "付费", "商城", "游戏推广", "财经广告", "弹窗", "TG频道"];
 
-// 匹配顺序：联通优先
+// 匹配顺序，联通放最前面实现模糊优先匹配
 const AUTO_GROUP_RULES = [
-  { reg: /联通|unicom/i, group: "联通IPTV" },
+  { reg: /联通|unicom/i, group: "联通" },
   { reg: /CCTV|中央/, group: "央视" },
   { reg: /卫视/, group: "卫视" },
   { reg: /浙江|江苏|广东|山东|湖南|北京|上海|安徽|福建|四川|重庆|河南|河北/, group: "地方频道" },
@@ -19,7 +19,7 @@ const AUTO_GROUP_RULES = [
   { reg: /电影/, group: "电影" },
   { reg: /少儿|动画/, group: "少儿" },
 ];
-const PRIOR_GROUPS = ["联通IPTV", "央视", "卫视", "地方频道", "体育", "电影", "少儿", "其他频道"];
+const PRIOR_GROUPS = ["联通", "央视", "卫视", "地方频道", "体育", "电影", "少儿", "其他频道"];
 
 function autoGetGroup(name) {
   for (const rule of AUTO_GROUP_RULES) {
@@ -29,7 +29,10 @@ function autoGetGroup(name) {
 }
 
 async function run() {
-  const groupMap = new Map();
+  const groupLines = new Map();
+  for(const g of PRIOR_GROUPS){
+    groupLines.set(g, []);
+  }
 
   for (const source of SOURCE_LIST) {
     const sourceUrl = source.url;
@@ -90,10 +93,7 @@ async function run() {
         if (isAd || invalidUrl) continue;
 
         const realGroup = autoGetGroup(cName);
-        if (!groupMap.has(realGroup)) groupMap.set(realGroup, new Map());
-        const nameMap = groupMap.get(realGroup);
-        if (!nameMap.has(cName)) nameMap.set(cName, []);
-        nameMap.get(cName).push(cUrl);
+        groupLines.get(realGroup).push(`${cName},${cUrl}`);
       }
     } catch (err) {
       if (err.name === "AbortError") {
@@ -106,12 +106,11 @@ async function run() {
 
   let finalText = "";
   for (const g of PRIOR_GROUPS) {
-    if (groupMap.has(g)) {
-      finalText += `${g},#genre#\n`;
-      const nameMap = groupMap.get(g);
-      for (const [name, urlArr] of nameMap) {
-        finalText += `${name},${urlArr.join("#")}\n`;
-      }
+    const arr = groupLines.get(g);
+    if(arr.length === 0) continue;
+    finalText += `${g},#genre#\n`;
+    for(const item of arr){
+      finalText += item + "\n";
     }
   }
 

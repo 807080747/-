@@ -9,7 +9,7 @@ const SOURCE_LIST = [
 const GLOBAL_TIMEOUT = 15000;
 const adKeywords = ["广告", "购物", "付费", "商城", "游戏推广", "财经广告", "弹窗", "TG频道"];
 
-// 匹配顺序，联通放最前面实现模糊优先匹配
+// 自动分组匹配规则，从上往下匹配
 const AUTO_GROUP_RULES = [
   { reg: /联通|unicom/i, group: "联通" },
   { reg: /CCTV|中央/, group: "央视" },
@@ -19,20 +19,18 @@ const AUTO_GROUP_RULES = [
   { reg: /电影/, group: "电影" },
   { reg: /少儿|动画/, group: "少儿" },
 ];
-const PRIOR_GROUPS = ["联通", "央视", "卫视", "地方频道", "体育", "电影", "少儿", "其他频道"];
 
+// 返回 null = 该频道直接丢弃不输出
 function autoGetGroup(name) {
   for (const rule of AUTO_GROUP_RULES) {
     if (rule.reg.test(name)) return rule.group;
   }
-  return "其他频道";
+  return null;
 }
 
 async function run() {
   const groupLines = new Map();
-  for(const g of PRIOR_GROUPS){
-    groupLines.set(g, []);
-  }
+  const groupOrder = [];
 
   for (const source of SOURCE_LIST) {
     const sourceUrl = source.url;
@@ -93,6 +91,13 @@ async function run() {
         if (isAd || invalidUrl) continue;
 
         const realGroup = autoGetGroup(cName);
+        // 匹配不到规则直接跳过，不再生成其他频道
+        if (realGroup === null) continue;
+
+        if (!groupLines.has(realGroup)) {
+          groupLines.set(realGroup, []);
+          groupOrder.push(realGroup);
+        }
         groupLines.get(realGroup).push(`${cName},${cUrl}`);
       }
     } catch (err) {
@@ -105,7 +110,7 @@ async function run() {
   }
 
   let finalText = "";
-  for (const g of PRIOR_GROUPS) {
+  for (const g of groupOrder) {
     const arr = groupLines.get(g);
     if(arr.length === 0) continue;
     finalText += `${g},#genre#\n`;

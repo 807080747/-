@@ -4,13 +4,14 @@ const fs = require('fs');
 // ========= 源列表 =========
 const SOURCE_LIST = [
   { url: "https://streamshare.wireway.ch/download/t3q46cmo" },
-  { url: "11111111" }
+  { url: "12224444" }
 ];
 const GLOBAL_TIMEOUT = 15000;
 const adKeywords = ["广告", "购物", "付费", "商城", "游戏推广", "财经广告", "弹窗", "TG频道"];
 
-// 强制分组规则，从上往下优先匹配
+// 匹配顺序：联通优先
 const AUTO_GROUP_RULES = [
+  { reg: /联通|unicom/i, group: "联通IPTV" },
   { reg: /CCTV|中央/, group: "央视" },
   { reg: /卫视/, group: "卫视" },
   { reg: /浙江|江苏|广东|山东|湖南|北京|上海|安徽|福建|四川|重庆|河南|河北/, group: "地方频道" },
@@ -18,10 +19,8 @@ const AUTO_GROUP_RULES = [
   { reg: /电影/, group: "电影" },
   { reg: /少儿|动画/, group: "少儿" },
 ];
-// 固定输出顺序
-const PRIOR_GROUPS = ["央视", "卫视", "地方频道", "体育", "电影", "少儿", "其他频道"];
+const PRIOR_GROUPS = ["联通IPTV", "央视", "卫视", "地方频道", "体育", "电影", "少儿", "其他频道"];
 
-// 强制重分组：忽略源自带分组，只按频道名匹配
 function autoGetGroup(name) {
   for (const rule of AUTO_GROUP_RULES) {
     if (rule.reg.test(name)) return rule.group;
@@ -72,10 +71,7 @@ async function run() {
           }
           continue;
         }
-        // 源自带的 #genre# 分组直接跳过，不读取
-        if (rawLine.endsWith(",#genre#")) {
-          continue;
-        }
+        if (rawLine.endsWith(",#genre#")) continue;
 
         let cName, cUrl;
         if (rawLine.includes(',') && !rawLine.startsWith("#")) {
@@ -89,13 +85,11 @@ async function run() {
           continue;
         }
 
-        // 广告、非http过滤
         const isAd = adKeywords.some(word => cName.includes(word));
         const invalidUrl = !cUrl.startsWith("http");
         if (isAd || invalidUrl) continue;
 
         const realGroup = autoGetGroup(cName);
-
         if (!groupMap.has(realGroup)) groupMap.set(realGroup, new Map());
         const nameMap = groupMap.get(realGroup);
         if (!nameMap.has(cName)) nameMap.set(cName, []);
@@ -110,7 +104,6 @@ async function run() {
     }
   }
 
-  // 按固定顺序输出
   let finalText = "";
   for (const g of PRIOR_GROUPS) {
     if (groupMap.has(g)) {

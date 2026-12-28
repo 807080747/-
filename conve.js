@@ -3,11 +3,10 @@ const fs = require('fs');
 
 // ========= 源列表 =========
 const SOURCE_LIST = [
-  { url: "https://streamshare.wireway.ch/download/t3q46cmo" },
-  { url: "111111" }
+  { url: "https://hrtv.118138.xyz/tv_proxy.m3u" },
+  { url: "https://freetv.us.ci/live.m3u" }
 ];
-const GLOBAL_TIMEOUT = 15000;   // 拉取源文件超时
-const CHECK_TIMEOUT = 6000;     // 单条播放地址检测超时
+const GLOBAL_TIMEOUT = 15000;
 const adKeywords = ["广告", "购物", "付费", "商城", "游戏推广", "财经广告", "弹窗", "TG频道"];
 
 // 自动分组匹配规则：仅【未分组】频道才走这里，从上往下优先匹配
@@ -23,11 +22,6 @@ const AUTO_GROUP_RULES = [
 // 固定优先排序
 const PRIOR_GROUPS = ["央视", "卫视", "地方频道", "体育", "电影", "少儿", "其他频道"];
 
-/**
- * 方案一逻辑：
- * 有原始分组 且 不是“未分组” → 返回原分组
- * 否则，按频道名自动匹配分组
- */
 function autoGetGroup(name, originalGroup) {
   if (originalGroup && originalGroup !== "未分组") {
     return originalGroup;
@@ -38,33 +32,7 @@ function autoGetGroup(name, originalGroup) {
   return "其他频道";
 }
 
-async function checkUrlAlive(url) {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT);
-    const res = await fetch(url, {
-      method: "HEAD",
-      headers: { "User-Agent": "Mozilla/5.0" },
-      signal: controller.signal
-    });
-    clearTimeout(timer);
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
-function pushChannel(name, url, group, groupMap) {
-  const isAd = adKeywords.some(word => name.includes(word) || group.includes(word));
-  const invalidUrl = !url.startsWith("http");
-  if (isAd || invalidUrl) return;
-
-  if (!groupMap.has(group)) {
-    groupMap.set(group, []);
-  }
-  groupMap.get(group).push(`${name},${url}\n`);
-}
-
+// group -> Map<频道名, 地址数组>
 async function run() {
   const groupMap = new Map();
 
@@ -118,23 +86,29 @@ async function run() {
           continue;
         }
 
+        let cName, cUrl;
         if (rawLine.includes(',') && !rawLine.startsWith("#")) {
           const parts = rawLine.split(',');
-          const cName = parts[0].trim() || "未知频道";
-          const cUrl = parts[1].trim();
-          const realGroup = autoGetGroup(cName, nowGroup);
-          const ok = await checkUrlAlive(cUrl);
-          if (ok) pushChannel(cName, cUrl, realGroup, groupMap);
-          else console.log(`🔴失效：${cName}`);
+          cName = parts[0].trim() || "未知频道";
+          cUrl = parts[1].trim();
+        } else if (rawLine.startsWith("http")) {
+          cName = channelName;
+          cUrl = rawLine;
+        } else {
           continue;
         }
 
-        if (rawLine.startsWith("http")) {
-          const realGroup = autoGetGroup(channelName, nowGroup);
-          const ok = await checkUrlAlive(rawLine);
-          if (ok) pushChannel(channelName, rawLine, realGroup, groupMap);
-          else console.log(`🔴失效：${channelName}`);
-        }
+        // 过滤广告、非http
+        const isAd = adKeywords.some(word => cName.includes(word) || nowGroup.includes(word));
+        const invalidUrl = !cUrl.startsWith("http");
+        if (isAd || invalidUrl) continue;
+
+        const realGroup = autoGetGroup(cName, nowGroup);
+
+        if (!groupMap.has(realGroup)) groupMap.set(realGroup, new Map());
+        const nameMap = groupMap.get(realGroup);
+        if (!nameMap.has(cName)) nameMap.set(cName, []);
+        nameMap.get(cName).push(cUrl);
       }
     } catch (err) {
       if (err.name === "AbortError") {
@@ -145,20 +119,25 @@ async function run() {
     }
   }
 
-  // 组装输出：先优先分组，再剩下自定义分组
+  // 组装输出
   let finalText = "";
   // 优先分组
   for (const g of PRIOR_GROUPS) {
     if (groupMap.has(g)) {
       finalText += `${g},#genre#\n`;
-      finalText += groupMap.get(g).join("");
+      const nameMap = groupMap.get(g);
+      for (const [name, urlArr] of nameMap) {
+        finalText += `${name},${urlArr.join("#")}\n`;
+      }
       groupMap.delete(g);
     }
   }
   // 剩下自定义分组
-  for (const [g, list] of groupMap) {
+  for (const [g, nameMap] of groupMap) {
     finalText += `${g},#genre#\n`;
-    finalText += list.join("");
+    for (const [name, urlArr] of nameMap) {
+      finalText += `${name},${urlArr.join("#")}\n`;
+    }
   }
 
   fs.writeFileSync("./live.txt", finalText, "utf8");

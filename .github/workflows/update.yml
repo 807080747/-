@@ -1,0 +1,29 @@
+name: 自动更新直播源
+on:
+  schedule:
+    # UTC 时间，示例：每 4 小时跑一次；自己按需改 cron
+    - cron: '0 */4 * * *'
+  workflow_dispatch: # 支持网页手动点运行调试
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+      - name: 设置 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 安装依赖
+        run: npm install
+      - name: 执行合并脚本
+        run: node conve.js
+      - name: 提交更新 live.txt
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add live.txt
+          git commit -m "auto update live.txt" || echo "无变更，跳过提交"
+          git push
